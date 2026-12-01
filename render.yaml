@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: business-empire-server
+    runtime: node
+    plan: free
+    rootDir: backend
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: CORS_ORIGIN
+        value: "*"
+      - key: REDIS_ENABLED
+        value: "false"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ADMIN_EMAIL
+        value: admin@businessempire.game
+      - key: ADMIN_SECRET_KEY
+        generateValue: true
+      - key: FIREBASE_PROJECT_ID
+        value: business-empire-a786e
+      - key: FIREBASE_DATABASE_URL
+        value: https://business-empire-a786e-default-rtdb.asia-southeast1.firebasedatabase.app
+      - key: FIREBASE_CLIENT_EMAIL
+        sync: false
+      - key: FIREBASE_PRIVATE_KEY
+        sync: false
+      - key: FIREBASE_SERVICE_ACCOUNT_JSON
+        sync: false

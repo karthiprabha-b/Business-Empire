@@ -1,0 +1,1087 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  PLAYER
+  MODERATOR
+  ADMIN
+}
+
+enum OnlineStatus {
+  ONLINE
+  IN_LOBBY
+  IN_GAME
+  AWAY
+  OFFLINE
+}
+
+enum FriendStatus {
+  PENDING
+  ACCEPTED
+  BLOCKED
+}
+
+enum MatchType {
+  FREE_FOR_ALL
+  TEAM_BATTLE
+  PRIVATE_ROOM
+  PUBLIC_MATCHMAKING
+  TOURNAMENT
+  CUSTOM
+}
+
+enum RoomVisibility {
+  PUBLIC
+  PRIVATE
+}
+
+enum RoomStatus {
+  WAITING
+  IN_PROGRESS
+  PAUSED
+  COMPLETED
+  CANCELLED
+}
+
+enum WinningCondition {
+  HIGHEST_NET_WORTH
+  TARGET_WEALTH
+  GLOBAL_DOMINATION
+  TEAM_VICTORY
+  BANKRUPTCY_VICTORY
+}
+
+enum BankruptcyMode {
+  ELIMINATE_AND_AUCTION
+  RESCUE_LOAN
+  RESTRUCTURE_AND_CONTINUE
+}
+
+enum TileType {
+  START
+  CITY
+  AUCTION
+  BANK
+  TAX
+  CHANCE
+  GLOBAL_EVENT
+  TRAVEL
+  FREE_PARKING
+  RESTRICTED
+  CITY_BONUS
+  MARKET_EXCHANGE
+  BUSINESS_OPPORTUNITY
+}
+
+enum CityPriceTier {
+  SMALL
+  MEDIUM
+  MAJOR
+  GLOBAL_PREMIUM
+}
+
+enum CityOwnershipState {
+  UNOWNED
+  OWNED
+  MORTGAGED
+  UNDER_AUCTION
+  UNDER_ACQUISITION
+  TEMPORARILY_RESTRICTED
+}
+
+enum EconomicCondition {
+  ECONOMIC_BOOM
+  STABLE_MARKET
+  INFLATION
+  RECESSION
+  GLOBAL_FINANCIAL_CRISIS
+  MARKET_RECOVERY
+  TECHNOLOGY_BOOM
+  ENERGY_CRISIS
+  TOURISM_BOOM
+  TRADE_DISRUPTION
+  INFRASTRUCTURE_EXPANSION
+}
+
+enum TradeStatus {
+  PENDING
+  COUNTERED
+  ACCEPTED
+  REJECTED
+  CANCELLED
+  EXPIRED
+}
+
+enum AuctionType {
+  CITY
+  BANK_ASSET
+  PLAYER_INITIATED
+  BANKRUPTCY_ASSET
+}
+
+enum AuctionStatus {
+  ACTIVE
+  SETTLED
+  CANCELLED
+}
+
+enum OrderType {
+  MARKET
+  LIMIT
+}
+
+enum OrderSide {
+  BUY
+  SELL
+}
+
+enum OrderStatus {
+  OPEN
+  FILLED
+  PARTIALLY_FILLED
+  CANCELLED
+}
+
+enum LoanStatus {
+  ACTIVE
+  REPAID
+  DEFAULTED
+  RESTRUCTURED
+}
+
+model User {
+  id           String       @id @default(uuid()) @db.Uuid
+  email        String       @unique
+  username     String       @unique
+  passwordHash String?      @map("password_hash")
+  supabaseId   String?      @unique @map("supabase_id")
+  role         UserRole     @default(PLAYER)
+  isBanned     Boolean      @default(false) @map("is_banned")
+  banReason    String?      @map("ban_reason")
+  lastLoginAt  DateTime?    @map("last_login_at")
+  createdAt    DateTime     @default(now()) @map("created_at")
+  updatedAt    DateTime     @updatedAt @map("updated_at")
+
+  profile              PlayerProfile?
+  friendsInitiated     Friend[]              @relation("FriendsInitiated")
+  friendsReceived      Friend[]              @relation("FriendsReceived")
+  hostedRooms          GameRoom[]            @relation("HostedRooms")
+  gamePlayers          GamePlayer[]
+  notifications        Notification[]
+  chatMessages         ChatMessage[]
+  leaderboardEntries   LeaderboardEntry[]
+  matchResults         MatchResult[]
+  matchPresets         MatchPreset[]
+  adminAuditLogs       AdminAuditLog[]
+  reportsFiled         ReportedPlayer[]      @relation("ReportsFiled")
+  reportsReceived      ReportedPlayer[]      @relation("ReportsReceived")
+  tournamentEntries    TournamentParticipant[]
+
+  @@index([email])
+  @@index([username])
+  @@map("users")
+}
+
+model PlayerProfile {
+  id                  String       @id @default(uuid()) @db.Uuid
+  userId              String       @unique @map("user_id") @db.Uuid
+  displayName         String       @map("display_name")
+  avatarUrl           String?      @map("avatar_url")
+  bio                 String?
+  countryCode         String       @default("US") @map("country_code")
+  preferredCurrency   String       @default("BC") @map("preferred_currency")
+  onlineStatus        OnlineStatus @default(OFFLINE) @map("online_status")
+  onboardingCompleted Boolean      @default(false) @map("onboarding_completed")
+  soundEnabled        Boolean      @default(true) @map("sound_enabled")
+  musicEnabled        Boolean      @default(true) @map("music_enabled")
+  soundVolume         Float        @default(0.8) @map("sound_volume")
+  musicVolume         Float        @default(0.5) @map("music_volume")
+  level               Int          @default(1)
+  xp                  Int          @default(0)
+  eloRating           Int          @default(1200) @map("elo_rating")
+  matchesPlayed       Int          @default(0) @map("matches_played")
+  matchesWon          Int          @default(0) @map("matches_won")
+  totalNetWorthEarned Decimal      @default(0) @map("total_net_worth_earned") @db.Decimal(18, 2)
+  highestNetWorth     Decimal      @default(0) @map("highest_net_worth") @db.Decimal(18, 2)
+  createdAt           DateTime     @default(now()) @map("created_at")
+  updatedAt           DateTime     @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("player_profiles")
+}
+
+model Friend {
+  id          String       @id @default(uuid()) @db.Uuid
+  requesterId String       @map("requester_id") @db.Uuid
+  addresseeId String       @map("addressee_id") @db.Uuid
+  status      FriendStatus @default(PENDING)
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
+
+  requester User @relation("FriendsInitiated", fields: [requesterId], references: [id], onDelete: Cascade)
+  addressee User @relation("FriendsReceived", fields: [addresseeId], references: [id], onDelete: Cascade)
+
+  @@unique([requesterId, addresseeId])
+  @@index([addresseeId, status])
+  @@map("friends")
+}
+
+model GameRoom {
+  id               String         @id @default(uuid()) @db.Uuid
+  roomCode         String         @unique @map("room_code")
+  colyseusRoomId   String?        @map("colyseus_room_id")
+  name             String
+  hostUserId       String         @map("host_user_id") @db.Uuid
+  matchType        MatchType      @default(FREE_FOR_ALL) @map("match_type")
+  visibility       RoomVisibility @default(PUBLIC)
+  status           RoomStatus     @default(WAITING)
+  maxPlayers       Int            @default(4) @map("max_players")
+  allowSpectators  Boolean        @default(true) @map("allow_spectators")
+  currentRound     Int            @default(1) @map("current_round")
+  currentTurnIndex Int            @default(0) @map("current_turn_index")
+  marketIndex      Float          @default(100.0) @map("market_index")
+  economyCondition EconomicCondition @default(STABLE_MARKET) @map("economy_condition")
+  startedAt        DateTime?      @map("started_at")
+  endedAt          DateTime?      @map("ended_at")
+  createdAt        DateTime       @default(now()) @map("created_at")
+  updatedAt        DateTime       @updatedAt @map("updated_at")
+
+  host               User                  @relation("HostedRooms", fields: [hostUserId], references: [id])
+  settings           GameSettings?
+  players            GamePlayer[]
+  teams              Team[]
+  cityOwnerships     CityOwnership[]
+  cityBuildings      CityBuilding[]
+  playerBalances     PlayerBalance[]
+  financialLedger    FinancialLedger[]
+  bankAccounts       BankAccount[]
+  loans              Loan[]
+  mortgages          Mortgage[]
+  issuedShares       IssuedShare[]
+  shareHoldings      ShareHolding[]
+  stockOrders        StockOrder[]
+  stockTrades        StockTrade[]
+  currencyTransactions CurrencyTransaction[]
+  tradeOffers        TradeOffer[]
+  auctions           Auction[]
+  eventHistory       EventHistory[]
+  rounds             GameRound[]
+  turns              GameTurn[]
+  actions            GameAction[]
+  chatMessages       ChatMessage[]
+  matchResults       MatchResult[]
+
+  @@index([roomCode])
+  @@index([status, visibility])
+  @@map("game_rooms")
+}
+
+model GameSettings {
+  id                      String           @id @default(uuid()) @db.Uuid
+  roomId                  String           @unique @map("room_id") @db.Uuid
+  startingCash            Decimal          @default(100000) @map("starting_cash") @db.Decimal(18, 2)
+  maxRounds               Int              @default(30) @map("max_rounds")
+  turnTimerSeconds        Int              @default(90) @map("turn_timer_seconds")
+  startingBonus           Decimal          @default(20000) @map("starting_bonus") @db.Decimal(18, 2)
+  currencySymbol          String           @default("$") @map("currency_symbol")
+  defaultCurrency         String           @default("BC") @map("default_currency")
+  diceCount               Int              @default(2) @map("dice_count")
+  diceSides               Int              @default(6) @map("dice_sides")
+  consecutiveDoublesLimit Int              @default(3) @map("consecutive_doubles_limit")
+  doublesPenaltyAmount    Decimal          @default(10000) @map("doubles_penalty_amount") @db.Decimal(18, 2)
+  autoActionOnTimeout     String           @default("AUTO_END_TURN") @map("auto_action_on_timeout")
+  bankBuybackRate         Float            @default(0.75) @map("bank_buyback_rate")
+  mortgageLoanRate        Float            @default(0.50) @map("mortgage_loan_rate")
+  mortgageInterestRate    Float            @default(0.10) @map("mortgage_interest_rate")
+  baseLoanInterestRate    Float            @default(0.08) @map("base_loan_interest_rate")
+  cityOwnershipTaxRate    Float            @default(0.02) @map("city_ownership_tax_rate")
+  infrastructureTaxRate   Float            @default(0.015) @map("infrastructure_tax_rate")
+  transactionTaxRate      Float            @default(0.01) @map("transaction_tax_rate")
+  capitalGainsTaxRate     Float            @default(0.05) @map("capital_gains_tax_rate")
+  auctionDurationSeconds  Int              @default(30) @map("auction_duration_seconds")
+  auctionMinIncrement     Decimal          @default(5000) @map("auction_min_increment") @db.Decimal(18, 2)
+  auctionAntiSnipeSeconds Int              @default(10) @map("auction_anti_snipe_seconds")
+  stockMarketEnabled      Boolean          @default(true) @map("stock_market_enabled")
+  currencyExchangeEnabled Boolean          @default(true) @map("currency_exchange_enabled")
+  globalEventsEnabled     Boolean          @default(true) @map("global_events_enabled")
+  tradingEnabled          Boolean          @default(true) @map("trading_enabled")
+  auctionsEnabled         Boolean          @default(true) @map("auctions_enabled")
+  teamSharedTreasury      Boolean          @default(false) @map("team_shared_treasury")
+  teamAssistanceEnabled   Boolean          @default(true) @map("team_assistance_enabled")
+  bankruptcyMode          BankruptcyMode   @default(ELIMINATE_AND_AUCTION) @map("bankruptcy_mode")
+  winningCondition        WinningCondition @default(HIGHEST_NET_WORTH) @map("winning_condition")
+  targetWealthAmount      Decimal          @default(2000000) @map("target_wealth_amount") @db.Decimal(18, 2)
+  dominationCitiesCount   Int              @default(18) @map("domination_cities_count")
+  enabledCityIds          Json?            @map("enabled_city_ids")
+  customRulesJson         Json?            @map("custom_rules_json")
+  createdAt               DateTime         @default(now()) @map("created_at")
+  updatedAt               DateTime         @updatedAt @map("updated_at")
+
+  room GameRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@map("game_settings")
+}
+
+model MatchPreset {
+  id          String   @id @default(uuid()) @db.Uuid
+  creatorId   String?  @map("creator_id") @db.Uuid
+  name        String
+  description String?
+  isSystem    Boolean  @default(false) @map("is_system")
+  settings    Json
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  creator User? @relation(fields: [creatorId], references: [id], onDelete: SetNull)
+
+  @@map("match_presets")
+}
+
+model Team {
+  id             String   @id @default(uuid()) @db.Uuid
+  roomId         String   @map("room_id") @db.Uuid
+  name           String
+  code           String
+  colorHex       String   @map("color_hex")
+  sharedTreasury Decimal  @default(0) @map("shared_treasury") @db.Decimal(18, 2)
+  combinedScore  Decimal  @default(0) @map("combined_score") @db.Decimal(18, 2)
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  room    GameRoom     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  players GamePlayer[]
+
+  @@unique([roomId, code])
+  @@map("teams")
+}
+
+model GamePlayer {
+  id               String   @id @default(uuid()) @db.Uuid
+  roomId           String   @map("room_id") @db.Uuid
+  userId           String   @map("user_id") @db.Uuid
+  teamId           String?  @map("team_id") @db.Uuid
+  seatIndex        Int      @map("seat_index")
+  tokenColor       String   @map("token_color")
+  tokenIcon        String   @default("crown") @map("token_icon")
+  boardPosition    Int      @default(0) @map("board_position")
+  isReady          Boolean  @default(false) @map("is_ready")
+  isConnected      Boolean  @default(true) @map("is_connected")
+  isSpectator      Boolean  @default(false) @map("is_spectator")
+  isBankrupt       Boolean  @default(false) @map("is_bankrupt")
+  isRestricted     Boolean  @default(false) @map("is_restricted")
+  restrictedTurns  Int      @default(0) @map("restricted_turns")
+  consecutiveDoubles Int    @default(0) @map("consecutive_doubles")
+  creditRating     String   @default("A") @map("credit_rating")
+  netWorth         Decimal  @default(0) @map("net_worth") @db.Decimal(18, 2)
+  joinedAt         DateTime @default(now()) @map("joined_at")
+  lastActiveAt     DateTime @default(now()) @map("last_active_at")
+
+  room GameRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  team Team?    @relation(fields: [teamId], references: [id], onDelete: SetNull)
+
+  cityOwnerships        CityOwnership[]
+  balances              PlayerBalance[]
+  ledgerEntries         FinancialLedger[]
+  bankAccounts          BankAccount[]
+  loans                 Loan[]
+  mortgages             Mortgage[]
+  shareHoldings         ShareHolding[]
+  stockOrders           StockOrder[]
+  currencyTransactions  CurrencyTransaction[]
+  sentTradeOffers       TradeOffer[]          @relation("SentTradeOffers")
+  receivedTradeOffers   TradeOffer[]          @relation("ReceivedTradeOffers")
+  auctionBids           AuctionBid[]
+  wonAuctions           Auction[]             @relation("AuctionWinner")
+  turns                 GameTurn[]
+  actions               GameAction[]
+
+  @@unique([roomId, userId])
+  @@index([roomId, seatIndex])
+  @@map("game_players")
+}
+
+model BoardTile {
+  id          String   @id @default(uuid()) @db.Uuid
+  tileIndex   Int      @unique @map("tile_index")
+  side        Int
+  positionOnSide Int   @map("position_on_side")
+  isCorner    Boolean  @default(false) @map("is_corner")
+  tileType    TileType @map("tile_type")
+  label       String
+  subtitle    String?
+  colorHex    String   @map("color_hex")
+  cityId      String?  @unique @map("city_id") @db.Uuid
+  configJson  Json?    @map("config_json")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  city City? @relation(fields: [cityId], references: [id], onDelete: SetNull)
+
+  @@map("board_tiles")
+}
+
+model City {
+  id                     String        @id @default(uuid()) @db.Uuid
+  slug                   String        @unique
+  name                   String
+  country                String
+  continent              String
+  regionGroup            String        @map("region_group")
+  imageKey               String        @map("image_key")
+  colorHex               String        @map("color_hex")
+  priceTier              CityPriceTier @map("price_tier")
+  purchasePrice          Decimal       @map("purchase_price") @db.Decimal(18, 2)
+  baseRent               Decimal       @map("base_rent") @db.Decimal(18, 2)
+  baseDevelopmentRevenue Decimal       @map("base_development_revenue") @db.Decimal(18, 2)
+  developmentCost        Decimal       @map("development_cost") @db.Decimal(18, 2)
+  economicDemand         Float         @default(1.0) @map("economic_demand")
+  riskScore              Float         @default(0.25) @map("risk_score")
+  marketValuation        Decimal       @map("market_valuation") @db.Decimal(18, 2)
+  isActive               Boolean       @default(true) @map("is_active")
+  landmarkDescription    String?       @map("landmark_description")
+  createdAt              DateTime      @default(now()) @map("created_at")
+  updatedAt              DateTime      @updatedAt @map("updated_at")
+
+  boardTile      BoardTile?
+  ownerships     CityOwnership[]
+  cityBuildings  CityBuilding[]
+
+  @@index([continent])
+  @@map("cities")
+}
+
+model CityOwnership {
+  id                 String             @id @default(uuid()) @db.Uuid
+  roomId             String             @map("room_id") @db.Uuid
+  cityId             String             @map("city_id") @db.Uuid
+  ownerPlayerId      String?            @map("owner_player_id") @db.Uuid
+  state              CityOwnershipState @default(UNOWNED)
+  developmentLevel   Int                @default(0) @map("development_level")
+  currentValuation   Decimal            @map("current_valuation") @db.Decimal(18, 2)
+  accumulatedRevenue Decimal            @default(0) @map("accumulated_revenue") @db.Decimal(18, 2)
+  developmentHistory Json?              @map("development_history")
+  acquiredAt         DateTime?          @map("acquired_at")
+  updatedAt          DateTime           @updatedAt @map("updated_at")
+
+  room        GameRoom    @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  city        City        @relation(fields: [cityId], references: [id], onDelete: Cascade)
+  ownerPlayer GamePlayer? @relation(fields: [ownerPlayerId], references: [id], onDelete: SetNull)
+  mortgages   Mortgage[]
+
+  @@unique([roomId, cityId])
+  @@index([roomId, ownerPlayerId])
+  @@map("city_ownership")
+}
+
+model Infrastructure {
+  id                 String   @id @default(uuid()) @db.Uuid
+  code               String   @unique
+  name               String
+  category           String
+  description        String
+  constructionCost   Decimal  @map("construction_cost") @db.Decimal(18, 2)
+  constructionTurns  Int      @default(1) @map("construction_turns")
+  maintenanceCost    Decimal  @map("maintenance_cost") @db.Decimal(18, 2)
+  revenueGeneration  Decimal  @map("revenue_generation") @db.Decimal(18, 2)
+  developmentScore   Int      @default(10) @map("development_score")
+  capacity           Int      @default(1)
+  maxUpgradeLevel    Int      @default(4) @map("max_upgrade_level")
+  iconKey            String   @map("icon_key")
+  isActive           Boolean  @default(true) @map("is_active")
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  cityBuildings CityBuilding[]
+
+  @@map("infrastructure")
+}
+
+model CityBuilding {
+  id               String   @id @default(uuid()) @db.Uuid
+  roomId           String   @map("room_id") @db.Uuid
+  cityId           String   @map("city_id") @db.Uuid
+  infrastructureId String   @map("infrastructure_id") @db.Uuid
+  upgradeLevel     Int      @default(1) @map("upgrade_level")
+  turnsRemaining   Int      @default(0) @map("turns_remaining")
+  isOperational    Boolean  @default(true) @map("is_operational")
+  builtAt          DateTime @default(now()) @map("built_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  room           GameRoom       @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  city           City           @relation(fields: [cityId], references: [id], onDelete: Cascade)
+  infrastructure Infrastructure @relation(fields: [infrastructureId], references: [id], onDelete: Cascade)
+
+  @@index([roomId, cityId])
+  @@map("city_buildings")
+}
+
+model PlayerBalance {
+  id           String   @id @default(uuid()) @db.Uuid
+  roomId       String   @map("room_id") @db.Uuid
+  playerId     String   @map("player_id") @db.Uuid
+  currencyCode String   @default("BC") @map("currency_code")
+  available    Decimal  @default(0) @db.Decimal(18, 2)
+  reserved     Decimal  @default(0) @db.Decimal(18, 2)
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  room   GameRoom   @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  player GamePlayer @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@unique([roomId, playerId, currencyCode])
+  @@map("player_balances")
+}
+
+model FinancialLedger {
+  id             String   @id @default(uuid()) @db.Uuid
+  roomId         String   @map("room_id") @db.Uuid
+  playerId       String   @map("player_id") @db.Uuid
+  roundNumber    Int      @map("round_number")
+  category       String
+  direction      String
+  amount         Decimal  @db.Decimal(18, 2)
+  currencyCode   String   @default("BC") @map("currency_code")
+  balanceAfter   Decimal  @map("balance_after") @db.Decimal(18, 2)
+  counterpartyId String?  @map("counterparty_id") @db.Uuid
+  referenceType  String?  @map("reference_type")
+  referenceId    String?  @map("reference_id")
+  description    String
+  idempotencyKey String?  @unique @map("idempotency_key")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  room   GameRoom   @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  player GamePlayer @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@index([roomId, playerId, createdAt])
+  @@map("financial_ledger")
+}
+
+model BankAccount {
+  id              String   @id @default(uuid()) @db.Uuid
+  roomId          String   @map("room_id") @db.Uuid
+  playerId        String   @map("player_id") @db.Uuid
+  depositBalance  Decimal  @default(0) @map("deposit_balance") @db.Decimal(18, 2)
+  interestAccrued Decimal  @default(0) @map("interest_accrued") @db.Decimal(18, 2)
+  interestRate    Float    @default(0.03) @map("interest_rate")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  room   GameRoom   @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  player GamePlayer @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@unique([roomId, playerId])
+  @@map("bank_accounts")
+}
+
+model Loan {
+  id                String     @id @default(uuid()) @db.Uuid
+  roomId            String     @map("room_id") @db.Uuid
+  playerId          String     @map("player_id") @db.Uuid
+  principal         Decimal    @db.Decimal(18, 2)
+  remainingBalance  Decimal    @map("remaining_balance") @db.Decimal(18, 2)
+  interestRate      Float      @map("interest_rate")
+  repaymentRounds   Int        @map("repayment_rounds")
+  roundsRemaining   Int        @map("rounds_remaining")
+  collateralCityIds Json?      @map("collateral_city_ids")
+  status            LoanStatus @default(ACTIVE)
+  isEmergency       Boolean    @default(false) @map("is_emergency")
+  createdAt         DateTime   @default(now()) @map("created_at")
+  updatedAt         DateTime   @updatedAt @map("updated_at")
+
+  room   GameRoom   @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  player GamePlayer @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@index([roomId, playerId, status])
+  @@map("loans")
+}
+
+model Mortgage {
+  id              String   @id @default(uuid()) @db.Uuid
+  roomId          String   @map("room_id") @db.Uuid
+  playerId        String   @map("player_id") @db.Uuid
+  cityOwnershipId String   @map("city_ownership_id") @db.Uuid
+  principal       Decimal  @db.Decimal(18, 2)
+  redemptionAmount Decimal @map("redemption_amount") @db.Decimal(18, 2)
+  interestRate    Float    @map("interest_rate")
+  isActive        Boolean  @default(true) @map("is_active")
+  createdAt       DateTime @default(now()) @map("created_at")
+  redeemedAt      DateTime? @map("redeemed_at")
+
+  room          GameRoom      @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  player        GamePlayer    @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  cityOwnership CityOwnership @relation(fields: [cityOwnershipId], references: [id], onDelete: Cascade)
+
+  @@index([roomId, playerId, isActive])
+  @@map("mortgages")
+}
+
+model StockCompany {
+  id              String   @id @default(uuid()) @db.Uuid
+  ticker          String   @unique
+  name            String
+  sector          String
+  description     String
+  basePrice       Decimal  @map("base_price") @db.Decimal(18, 2)
+  currentPrice    Decimal  @map("current_price") @db.Decimal(18, 2)
+  totalShares     Int      @map("total_shares")
+  dividendYield   Float    @default(0.02) @map("dividend_yield")
+  volatility      Float    @default(0.08)
+  maxMovePercent  Float    @default(0.15) @map("max_move_percent")
+  isActive        Boolean  @default(true) @map("is_active")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  issuedShares  IssuedShare[]
+  shareHoldings ShareHolding[]
+  stockOrders   StockOrder[]
+  stockTrades   StockTrade[]
+
+  @@map("stock_companies")
+}
+
+model IssuedShare {
+  id              String   @id @default(uuid()) @db.Uuid
+  roomId          String   @map("room_id") @db.Uuid
+  companyId       String   @map("company_id") @db.Uuid
+  totalIssued     Int      @map("total_issued")
+  availableFloat  Int      @map("available_float")
+  roomPrice       Decimal  @map("room_price") @db.Decimal(18, 2)
+  priceHistory    Json     @map("price_history")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  room    GameRoom     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  company StockCompany @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([roomId, companyId])
+  @@map("issued_shares")
+}
+
+model ShareHolding {
+  id           String   @id @default(uuid()) @db.Uuid
+  roomId       String   @map("room_id") @db.Uuid
+  playerId     String   @map("player_id") @db.Uuid
+  companyId    String   @map("company_id") @db.Uuid
+  quantity     Int      @default(0)
+  averageCost  Decimal  @default(0) @map("average_cost") @db.Decimal(18, 2)
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  room    GameRoom     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  player  GamePlayer   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  company StockCompany @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([roomId, playerId, companyId])
+  @@map("share_holdings")
+}
+
+model StockOrder {
+  id          String      @id @default(uuid()) @db.Uuid
+  roomId      String      @map("room_id") @db.Uuid
+  playerId    String      @map("player_id") @db.Uuid
+  companyId   String      @map("company_id") @db.Uuid
+  orderType   OrderType   @map("order_type")
+  side        OrderSide
+  quantity    Int
+  filledQty   Int         @default(0) @map("filled_qty")
+  limitPrice  Decimal?    @map("limit_price") @db.Decimal(18, 2)
+  status      OrderStatus @default(OPEN)
+  createdAt   DateTime    @default(now()) @map("created_at")
+  updatedAt   DateTime    @updatedAt @map("updated_at")
+
+  room    GameRoom     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  player  GamePlayer   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  company StockCompany @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([roomId, companyId, status])
+  @@map("stock_orders")
+}
+
+model StockTrade {
+  id            String   @id @default(uuid()) @db.Uuid
+  roomId        String   @map("room_id") @db.Uuid
+  companyId     String   @map("company_id") @db.Uuid
+  buyerPlayerId String?  @map("buyer_player_id") @db.Uuid
+  sellerPlayerId String? @map("seller_player_id") @db.Uuid
+  quantity      Int
+  pricePerShare Decimal  @map("price_per_share") @db.Decimal(18, 2)
+  totalValue    Decimal  @map("total_value") @db.Decimal(18, 2)
+  executedAt    DateTime @default(now()) @map("executed_at")
+
+  room    GameRoom     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  company StockCompany @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([roomId, companyId])
+  @@map("stock_trades")
+}
+
+model CurrencyRate {
+  id           String   @id @default(uuid()) @db.Uuid
+  currencyCode String   @unique @map("currency_code")
+  name         String
+  symbol       String
+  rateToBc     Float    @map("rate_to_bc")
+  volatility   Float    @default(0.03)
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@map("currency_rates")
+}
+
+model CurrencyTransaction {
+  id           String   @id @default(uuid()) @db.Uuid
+  roomId       String   @map("room_id") @db.Uuid
+  playerId     String   @map("player_id") @db.Uuid
+  fromCurrency String   @map("from_currency")
+  toCurrency   String   @map("to_currency")
+  fromAmount   Decimal  @map("from_amount") @db.Decimal(18, 2)
+  toAmount     Decimal  @map("to_amount") @db.Decimal(18, 2)
+  rateApplied  Float    @map("rate_applied")
+  feeAmount    Decimal  @default(0) @map("fee_amount") @db.Decimal(18, 2)
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  room   GameRoom   @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  player GamePlayer @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@index([roomId, playerId])
+  @@map("currency_transactions")
+}
+
+model TradeOffer {
+  id              String      @id @default(uuid()) @db.Uuid
+  roomId          String      @map("room_id") @db.Uuid
+  proposerId      String      @map("proposer_id") @db.Uuid
+  recipientId     String      @map("recipient_id") @db.Uuid
+  parentOfferId   String?     @map("parent_offer_id") @db.Uuid
+  status          TradeStatus @default(PENDING)
+  message         String?
+  expiresAt       DateTime    @map("expires_at")
+  createdAt       DateTime    @default(now()) @map("created_at")
+  updatedAt       DateTime    @updatedAt @map("updated_at")
+
+  room      GameRoom    @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  proposer  GamePlayer  @relation("SentTradeOffers", fields: [proposerId], references: [id], onDelete: Cascade)
+  recipient GamePlayer  @relation("ReceivedTradeOffers", fields: [recipientId], references: [id], onDelete: Cascade)
+  items     TradeItem[]
+
+  @@index([roomId, status])
+  @@map("trade_offers")
+}
+
+model TradeItem {
+  id           String   @id @default(uuid()) @db.Uuid
+  tradeOfferId String   @map("trade_offer_id") @db.Uuid
+  side         String
+  assetType    String   @map("asset_type")
+  assetId      String?  @map("asset_id")
+  quantity     Int      @default(1)
+  cashAmount   Decimal  @default(0) @map("cash_amount") @db.Decimal(18, 2)
+  currencyCode String   @default("BC") @map("currency_code")
+
+  tradeOffer TradeOffer @relation(fields: [tradeOfferId], references: [id], onDelete: Cascade)
+
+  @@map("trade_items")
+}
+
+model Auction {
+  id               String        @id @default(uuid()) @db.Uuid
+  roomId           String        @map("room_id") @db.Uuid
+  auctionType      AuctionType   @map("auction_type")
+  cityId           String?       @map("city_id") @db.Uuid
+  sellerPlayerId   String?       @map("seller_player_id") @db.Uuid
+  startingBid      Decimal       @map("starting_bid") @db.Decimal(18, 2)
+  minIncrement     Decimal       @map("min_increment") @db.Decimal(18, 2)
+  highestBid       Decimal       @default(0) @map("highest_bid") @db.Decimal(18, 2)
+  highestBidderId  String?       @map("highest_bidder_id") @db.Uuid
+  status           AuctionStatus @default(ACTIVE)
+  endsAt           DateTime      @map("ends_at")
+  createdAt        DateTime      @default(now()) @map("created_at")
+  settledAt        DateTime?     @map("settled_at")
+
+  room          GameRoom     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  highestBidder GamePlayer?  @relation("AuctionWinner", fields: [highestBidderId], references: [id], onDelete: SetNull)
+  bids          AuctionBid[]
+
+  @@index([roomId, status])
+  @@map("auctions")
+}
+
+model AuctionBid {
+  id        String   @id @default(uuid()) @db.Uuid
+  auctionId String   @map("auction_id") @db.Uuid
+  playerId  String   @map("player_id") @db.Uuid
+  amount    Decimal  @db.Decimal(18, 2)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  auction Auction    @relation(fields: [auctionId], references: [id], onDelete: Cascade)
+  player  GamePlayer @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@index([auctionId, amount])
+  @@map("auction_bids")
+}
+
+model EconomicEvent {
+  id          String            @id @default(uuid()) @db.Uuid
+  code        String            @unique
+  title       String
+  description String
+  category    String
+  condition   EconomicCondition?
+  effectsJson Json              @map("effects_json")
+  isGlobal    Boolean           @default(true) @map("is_global")
+  isActive    Boolean           @default(true) @map("is_active")
+  createdAt   DateTime          @default(now()) @map("created_at")
+
+  eventHistories EventHistory[]
+
+  @@map("economic_events")
+}
+
+model EventHistory {
+  id          String   @id @default(uuid()) @db.Uuid
+  roomId      String   @map("room_id") @db.Uuid
+  eventId     String   @map("event_id") @db.Uuid
+  roundNumber Int      @map("round_number")
+  playerId    String?  @map("player_id") @db.Uuid
+  summary     String
+  impactJson  Json     @map("impact_json")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  room  GameRoom      @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  event EconomicEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([roomId, roundNumber])
+  @@map("event_history")
+}
+
+model GameRound {
+  id           String    @id @default(uuid()) @db.Uuid
+  roomId       String    @map("room_id") @db.Uuid
+  roundNumber  Int       @map("round_number")
+  marketIndex  Float     @map("market_index")
+  startedAt    DateTime  @default(now()) @map("started_at")
+  completedAt  DateTime? @map("completed_at")
+
+  room  GameRoom   @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  turns GameTurn[]
+
+  @@unique([roomId, roundNumber])
+  @@map("game_rounds")
+}
+
+model GameTurn {
+  id          String    @id @default(uuid()) @db.Uuid
+  roomId      String    @map("room_id") @db.Uuid
+  roundId     String    @map("round_id") @db.Uuid
+  playerId    String    @map("player_id") @db.Uuid
+  turnNumber  Int       @map("turn_number")
+  diceValues  Json?     @map("dice_values")
+  startTile   Int       @map("start_tile")
+  endTile     Int?      @map("end_tile")
+  startedAt   DateTime  @default(now()) @map("started_at")
+  endedAt     DateTime? @map("ended_at")
+  timedOut    Boolean   @default(false) @map("timed_out")
+
+  room   GameRoom   @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  round  GameRound  @relation(fields: [roundId], references: [id], onDelete: Cascade)
+  player GamePlayer @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@index([roomId, turnNumber])
+  @@map("game_turns")
+}
+
+model GameAction {
+  id          String   @id @default(uuid()) @db.Uuid
+  roomId      String   @map("room_id") @db.Uuid
+  playerId    String   @map("player_id") @db.Uuid
+  actionType  String   @map("action_type")
+  payloadJson Json     @map("payload_json")
+  resultJson  Json?    @map("result_json")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  room   GameRoom   @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  player GamePlayer @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@index([roomId, createdAt])
+  @@map("game_actions")
+}
+
+model ChatMessage {
+  id        String   @id @default(uuid()) @db.Uuid
+  roomId    String   @map("room_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  channel   String   @default("GLOBAL")
+  teamCode  String?  @map("team_code")
+  content   String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  room GameRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([roomId, createdAt])
+  @@map("chat_messages")
+}
+
+model Notification {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  type      String
+  title     String
+  body      String
+  dataJson  Json?    @map("data_json")
+  isRead    Boolean  @default(false) @map("is_read")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead])
+  @@map("notifications")
+}
+
+model MatchResult {
+  id               String   @id @default(uuid()) @db.Uuid
+  roomId           String   @map("room_id") @db.Uuid
+  userId           String   @map("user_id") @db.Uuid
+  rank             Int
+  teamCode         String?  @map("team_code")
+  finalNetWorth    Decimal  @map("final_net_worth") @db.Decimal(18, 2)
+  cashBalance      Decimal  @map("cash_balance") @db.Decimal(18, 2)
+  cityValue        Decimal  @map("city_value") @db.Decimal(18, 2)
+  infraValue       Decimal  @map("infra_value") @db.Decimal(18, 2)
+  stockValue       Decimal  @map("stock_value") @db.Decimal(18, 2)
+  liabilities      Decimal  @db.Decimal(18, 2)
+  isWinner         Boolean  @default(false) @map("is_winner")
+  eloDelta         Int      @default(0) @map("elo_delta")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  room GameRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([roomId])
+  @@index([userId, createdAt])
+  @@map("match_results")
+}
+
+model LeaderboardEntry {
+  id            String   @id @default(uuid()) @db.Uuid
+  userId        String   @map("user_id") @db.Uuid
+  season        String   @default("GLOBAL")
+  mode          String   @default("ALL")
+  eloRating     Int      @default(1200) @map("elo_rating")
+  wins          Int      @default(0)
+  matches       Int      @default(0)
+  totalNetWorth Decimal  @default(0) @map("total_net_worth") @db.Decimal(18, 2)
+  rank          Int      @default(0)
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, season, mode])
+  @@index([season, mode, eloRating])
+  @@map("leaderboard_entries")
+}
+
+model Tournament {
+  id              String   @id @default(uuid()) @db.Uuid
+  name            String
+  description     String
+  status          String   @default("REGISTRATION")
+  maxParticipants Int      @default(16) @map("max_participants")
+  currentRound    Int      @default(1) @map("current_round")
+  prizePoolBc     Decimal  @default(500000) @map("prize_pool_bc") @db.Decimal(18, 2)
+  startsAt        DateTime @map("starts_at")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  participants TournamentParticipant[]
+  matches      TournamentMatch[]
+
+  @@map("tournaments")
+}
+
+model TournamentParticipant {
+  id           String   @id @default(uuid()) @db.Uuid
+  tournamentId String   @map("tournament_id") @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  points       Int      @default(0)
+  eliminated   Boolean  @default(false)
+  seed         Int      @default(0)
+  joinedAt     DateTime @default(now()) @map("joined_at")
+
+  tournament Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tournamentId, userId])
+  @@map("tournament_participants")
+}
+
+model TournamentMatch {
+  id           String   @id @default(uuid()) @db.Uuid
+  tournamentId String   @map("tournament_id") @db.Uuid
+  roundNumber  Int      @map("round_number")
+  roomId       String?  @map("room_id") @db.Uuid
+  winnerUserId String?  @map("winner_user_id") @db.Uuid
+  status       String   @default("SCHEDULED")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  tournament Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+
+  @@map("tournament_matches")
+}
+
+model AdminAuditLog {
+  id          String   @id @default(uuid()) @db.Uuid
+  adminUserId String   @map("admin_user_id") @db.Uuid
+  action      String
+  entityType  String   @map("entity_type")
+  entityId    String   @map("entity_id")
+  beforeJson  Json?    @map("before_json")
+  afterJson   Json?    @map("after_json")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  admin User @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt])
+  @@map("admin_audit_logs")
+}
+
+model ReportedPlayer {
+  id             String   @id @default(uuid()) @db.Uuid
+  reporterUserId String   @map("reporter_user_id") @db.Uuid
+  reportedUserId String   @map("reported_user_id") @db.Uuid
+  roomId         String?  @map("room_id") @db.Uuid
+  reason         String
+  details        String?
+  status         String   @default("OPEN")
+  resolution     String?
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  reporter User @relation("ReportsFiled", fields: [reporterUserId], references: [id], onDelete: Cascade)
+  reported User @relation("ReportsReceived", fields: [reportedUserId], references: [id], onDelete: Cascade)
+
+  @@map("reported_players")
+}
+
+model GameErrorLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  roomId     String?  @map("room_id")
+  severity   String   @default("ERROR")
+  source     String
+  message    String
+  stackTrace String?  @map("stack_trace")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@map("game_error_logs")
+}
+
+model IdempotencyRecord {
+  id        String   @id @default(uuid()) @db.Uuid
+  key       String   @unique
+  response  Json
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("idempotency_records")
+}
