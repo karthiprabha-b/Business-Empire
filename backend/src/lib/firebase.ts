@@ -2,6 +2,8 @@ import { applicationDefault, cert, Credential, getApps, initializeApp, ServiceAc
 import { Auth, getAuth } from 'firebase-admin/auth';
 import { Database, getDatabase } from 'firebase-admin/database';
 import { Firestore, getFirestore as getAdminFirestore } from 'firebase-admin/firestore';
+import fs from 'fs';
+import path from 'path';
 import { env } from '../config/env';
 import { logger } from './logger';
 
@@ -9,6 +11,27 @@ let rtdbInstance: Database | null = null;
 let firestoreInstance: Firestore | null = null;
 let firebaseAuthInstance: Auth | null = null;
 let initialized = false;
+
+function resolveServiceAccountFromFile(): ServiceAccount | null {
+  const candidates = [
+    env.firebaseServiceAccountPath,
+    path.resolve(process.cwd(), 'serviceAccountKey.json'),
+    path.resolve(process.cwd(), '../serviceAccountKey.json'),
+    '/etc/secrets/serviceAccountKey.json', // Render Secret Files mount path
+  ].filter(Boolean);
+
+  for (const candidate of candidates) {
+    try {
+      if (fs.existsSync(candidate)) {
+        const raw = fs.readFileSync(candidate, 'utf8');
+        return JSON.parse(raw) as ServiceAccount;
+      }
+    } catch {
+      // ignore unreadable candidate
+    }
+  }
+  return null;
+}
 
 export function initFirebase(): {
   rtdb: Database | null;
@@ -36,14 +59,19 @@ export function initFirebase(): {
     if (env.firebaseServiceAccountJson) {
       const parsed = JSON.parse(env.firebaseServiceAccountJson) as ServiceAccount;
       credential = cert(parsed);
-    } else if (env.firebaseProjectId && env.firebaseClientEmail && env.firebasePrivateKey) {
-      credential = cert({
-        projectId: env.firebaseProjectId,
-        clientEmail: env.firebaseClientEmail,
-        privateKey: env.firebasePrivateKey,
-      });
-    } else if (process.env.GOOGLE_APPLICATION_CREDENTIALS) {
-      credential = applicationDefault();
+    } else {
+      const fileAccount = resolveServiceAccountFromFile();
+      if (fileAccount) {
+        credential = cert(fileAccount);
+      } else if (env.firebaseProjectId && env.firebaseClientEmail && env.firebasePrivateKey) {
+        credential = cert({
+          projectId: env.firebaseProjectId,
+          clientEmail: env.firebaseClientEmail,
+          privateKey: env.firebasePrivateKey,
+        });
+      } else if (process.env.GOOGLE_APPLICATION_CREDENTIALS) {
+        credential = applicationDefault();
+      }
     }
 
     if (!credential) {

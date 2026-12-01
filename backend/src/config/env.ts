@@ -15,11 +15,14 @@ export const env = {
   redisEnabled: process.env.REDIS_ENABLED === 'true',
 
   // Firebase Configuration
-  firebaseProjectId: process.env.FIREBASE_PROJECT_ID || '',
+  firebaseProjectId: process.env.FIREBASE_PROJECT_ID || 'business-empire-a786e',
   firebaseClientEmail: process.env.FIREBASE_CLIENT_EMAIL || '',
   firebasePrivateKey: (process.env.FIREBASE_PRIVATE_KEY || '').replace(/\\n/g, '\n'),
   firebaseServiceAccountJson: process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '',
-  firebaseDatabaseUrl: process.env.FIREBASE_DATABASE_URL || '',
+  firebaseServiceAccountPath: process.env.FIREBASE_SERVICE_ACCOUNT_PATH || '',
+  firebaseDatabaseUrl:
+    process.env.FIREBASE_DATABASE_URL ||
+    'https://business-empire-a786e-default-rtdb.asia-southeast1.firebasedatabase.app',
 
   // Auth
   jwtSecret: process.env.JWT_SECRET || 'dev-business-empire-jwt-secret-key-2026',
