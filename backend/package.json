@@ -15,12 +15,21 @@
     "test:watch": "vitest",
     "lint": "tsc --noEmit"
   },
+  "engines": {
+    "node": ">=20.0.0"
+  },
   "dependencies": {
     "@colyseus/core": "^0.15.57",
     "@colyseus/schema": "^2.0.35",
     "@colyseus/ws-transport": "^0.15.3",
     "@prisma/client": "^5.22.0",
     "@supabase/supabase-js": "^2.47.10",
+    "@types/bcryptjs": "^2.4.6",
+    "@types/cors": "^2.8.17",
+    "@types/express": "^5.0.0",
+    "@types/jsonwebtoken": "^9.0.7",
+    "@types/node": "^22.10.2",
+    "@types/ws": "^8.5.13",
     "bcryptjs": "^2.4.3",
     "colyseus": "^0.15.57",
     "cors": "^2.8.5",
@@ -33,21 +42,15 @@
     "jsonwebtoken": "^9.0.2",
     "pino": "^9.6.0",
     "pino-http": "^10.3.0",
+    "typescript": "^5.7.2",
     "uuid": "^11.0.3",
     "ws": "^8.18.0",
     "zod": "^3.24.1"
   },
   "devDependencies": {
-    "@types/bcryptjs": "^2.4.6",
-    "@types/cors": "^2.8.17",
-    "@types/express": "^5.0.0",
-    "@types/jsonwebtoken": "^9.0.7",
-    "@types/node": "^22.10.2",
-    "@types/ws": "^8.5.13",
     "colyseus.js": "^0.15.28",
     "prisma": "^5.22.0",
     "tsx": "^4.19.2",
-    "typescript": "^5.7.2",
     "vitest": "^2.1.8"
   }
 }
