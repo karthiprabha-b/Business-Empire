@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../config/app_config.dart';
@@ -14,7 +15,7 @@ class ApiClient {
         connectTimeout: const Duration(seconds: 60),
         receiveTimeout: const Duration(seconds: 60),
         sendTimeout: const Duration(seconds: 30),
-        headers: {'Content-Type': 'application/json'},
+        headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
       ),
     );
     dio.interceptors.add(
@@ -32,12 +33,41 @@ class ApiClient {
 
   String? get token => _token;
 
+  Map<String, dynamic> _asMap(Response<dynamic> res) {
+    final data = res.data;
+    if (data is Map) {
+      return Map<String, dynamic>.from(data);
+    }
+    if (data is String) {
+      try {
+        final decoded = jsonDecode(data);
+        if (decoded is Map) {
+          return Map<String, dynamic>.from(decoded);
+        }
+      } catch (_) {}
+      throw Exception(
+        'Unexpected non-JSON response from $baseUrl (HTTP ${res.statusCode ?? '?'}). '
+        'Verify your exact .onrender.com URL in the Server URL settings.',
+      );
+    }
+    throw Exception('Unexpected response format from $baseUrl');
+  }
+
+  List<Map<String, dynamic>> _asListField(Response<dynamic> res, String field) {
+    final map = _asMap(res);
+    return List<Map<String, dynamic>>.from((map[field] as List?) ?? []);
+  }
+
   Future<void> initFromStorage() async {
     final prefs = await SharedPreferences.getInstance();
     final savedUrl = prefs.getString('server_base_url');
-    if (savedUrl != null && savedUrl.isNotEmpty) {
+    if (savedUrl != null &&
+        savedUrl.isNotEmpty &&
+        !savedUrl.contains('business-empire-server.onrender.com')) {
       baseUrl = savedUrl;
       dio.options.baseUrl = savedUrl;
+    } else if (savedUrl != null && savedUrl.contains('business-empire-server.onrender.com')) {
+      await prefs.setString('server_base_url', baseUrl);
     }
     _token = prefs.getString('auth_token');
   }
@@ -52,7 +82,7 @@ class ApiClient {
 
   Future<Map<String, dynamic>> checkHealth() async {
     final res = await dio.get('/health');
-    return Map<String, dynamic>.from(res.data as Map);
+    return _asMap(res);
   }
 
   Future<void> setToken(String? token) async {
@@ -78,7 +108,7 @@ class ApiClient {
       'password': password,
       if (displayName != null && displayName.isNotEmpty) 'displayName': displayName,
     });
-    return Map<String, dynamic>.from(res.data as Map);
+    return _asMap(res);
   }
 
   Future<Map<String, dynamic>> login({
@@ -89,25 +119,25 @@ class ApiClient {
       'identifier': identifier,
       'password': password,
     });
-    return Map<String, dynamic>.from(res.data as Map);
+    return _asMap(res);
   }
 
   Future<Map<String, dynamic>> guestLogin({String? displayName}) async {
     final res = await dio.post('/api/auth/guest', data: {
       if (displayName != null && displayName.isNotEmpty) 'displayName': displayName,
     });
-    return Map<String, dynamic>.from(res.data as Map);
+    return _asMap(res);
   }
 
   Future<Map<String, dynamic>> me() async {
     final res = await dio.get('/api/auth/me');
-    return Map<String, dynamic>.from(res.data as Map);
+    return _asMap(res);
   }
 
   // Profile & Social
   Future<Map<String, dynamic>> updateProfile(Map<String, dynamic> data) async {
     final res = await dio.put('/api/profile', data: data);
-    return Map<String, dynamic>.from(res.data as Map);
+    return _asMap(res);
   }
 
   Future<void> updatePresence(String status) async {
@@ -116,7 +146,7 @@ class ApiClient {
 
   Future<List<Map<String, dynamic>>> getFriends() async {
     final res = await dio.get('/api/friends');
-    return List<Map<String, dynamic>>.from((res.data['friends'] as List?) ?? []);
+    return _asListField(res, 'friends');
   }
 
   Future<void> sendFriendRequest(String username) async {
@@ -129,7 +159,7 @@ class ApiClient {
 
   Future<List<Map<String, dynamic>>> getNotifications() async {
     final res = await dio.get('/api/notifications');
-    return List<Map<String, dynamic>>.from((res.data['notifications'] as List?) ?? []);
+    return _asListField(res, 'notifications');
   }
 
   Future<void> markNotificationRead(String id) async {
@@ -138,25 +168,25 @@ class ApiClient {
 
   Future<List<Map<String, dynamic>>> getMatchHistory() async {
     final res = await dio.get('/api/match-history');
-    return List<Map<String, dynamic>>.from((res.data['history'] as List?) ?? []);
+    return _asListField(res, 'history');
   }
 
   Future<List<Map<String, dynamic>>> getLeaderboard({String? mode}) async {
     final res = await dio.get('/api/leaderboard', queryParameters: {
       if (mode != null && mode.isNotEmpty) 'mode': mode,
     });
-    return List<Map<String, dynamic>>.from((res.data['leaderboard'] as List?) ?? []);
+    return _asListField(res, 'leaderboard');
   }
 
   // Catalog & Rooms
   Future<Map<String, dynamic>> getCatalog() async {
     final res = await dio.get('/api/catalog');
-    return Map<String, dynamic>.from(res.data as Map);
+    return _asMap(res);
   }
 
   Future<List<Map<String, dynamic>>> getPublicRooms() async {
     final res = await dio.get('/api/rooms');
-    return List<Map<String, dynamic>>.from((res.data['rooms'] as List?) ?? []);
+    return _asListField(res, 'rooms');
   }
 
   Future<Map<String, dynamic>> createRoom({
@@ -164,12 +194,12 @@ class ApiClient {
     required Map<String, dynamic> rules,
   }) async {
     final res = await dio.post('/api/rooms', data: {'name': name, 'rules': rules});
-    return Map<String, dynamic>.from(res.data as Map);
+    return _asMap(res);
   }
 
   Future<Map<String, dynamic>> joinByCode(String roomCode) async {
     final res = await dio.post('/api/rooms/join-by-code', data: {'roomCode': roomCode});
-    return Map<String, dynamic>.from(res.data as Map);
+    return _asMap(res);
   }
 
   Future<Map<String, dynamic>> quickMatch({
@@ -180,7 +210,7 @@ class ApiClient {
       'matchType': matchType,
       'maxPlayers': maxPlayers,
     });
-    return Map<String, dynamic>.from(res.data as Map);
+    return _asMap(res);
   }
 
   Future<void> inviteFriend(String roomId, String targetUserId) async {
@@ -189,7 +219,7 @@ class ApiClient {
 
   Future<List<Map<String, dynamic>>> getPresets() async {
     final res = await dio.get('/api/presets');
-    return List<Map<String, dynamic>>.from((res.data['presets'] as List?) ?? []);
+    return _asListField(res, 'presets');
   }
 
   Future<Map<String, dynamic>> savePreset(String name, String description, Map<String, dynamic> settings) async {
@@ -198,13 +228,13 @@ class ApiClient {
       'description': description,
       'settings': settings,
     });
-    return Map<String, dynamic>.from(res.data as Map);
+    return _asMap(res);
   }
 
   // Tournaments
   Future<List<Map<String, dynamic>>> getTournaments() async {
     final res = await dio.get('/api/tournaments');
-    return List<Map<String, dynamic>>.from((res.data['tournaments'] as List?) ?? []);
+    return _asListField(res, 'tournaments');
   }
 
   Future<void> createTournament(String name, String description, int maxParticipants, double prizePoolBc) async {
@@ -223,12 +253,12 @@ class ApiClient {
   // Admin Dashboard
   Future<Map<String, dynamic>> getAdminHealth() async {
     final res = await dio.get('/api/admin/health');
-    return Map<String, dynamic>.from(res.data as Map);
+    return _asMap(res);
   }
 
   Future<List<Map<String, dynamic>>> getAdminCities() async {
     final res = await dio.get('/api/admin/cities');
-    return List<Map<String, dynamic>>.from((res.data['cities'] as List?) ?? []);
+    return _asListField(res, 'cities');
   }
 
   Future<void> updateAdminCity(String id, Map<String, dynamic> data) async {
@@ -237,16 +267,16 @@ class ApiClient {
 
   Future<List<Map<String, dynamic>>> getAdminMatches() async {
     final res = await dio.get('/api/admin/matches');
-    return List<Map<String, dynamic>>.from((res.data['activeRooms'] as List?) ?? []);
+    return _asListField(res, 'activeRooms');
   }
 
   Future<List<Map<String, dynamic>>> getAdminAuditLogs() async {
     final res = await dio.get('/api/admin/audit-logs');
-    return List<Map<String, dynamic>>.from((res.data['logs'] as List?) ?? []);
+    return _asListField(res, 'logs');
   }
 
   Future<List<Map<String, dynamic>>> getAdminReports() async {
     final res = await dio.get('/api/admin/reports');
-    return List<Map<String, dynamic>>.from((res.data['reports'] as List?) ?? []);
+    return _asListField(res, 'reports');
   }
 }

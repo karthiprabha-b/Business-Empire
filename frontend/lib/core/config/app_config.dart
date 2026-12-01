@@ -3,13 +3,13 @@ import 'package:flutter/foundation.dart';
 class AppConfig {
   static const String _envApiUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'https://business-empire-server.onrender.com',
+    defaultValue: 'https://business-empire-9x02.onrender.com',
   );
 
   static String defaultBaseUrl() {
     if (_envApiUrl.isNotEmpty) return _envApiUrl;
     if (kIsWeb) return 'http://localhost:2567';
-    return 'https://business-empire-server.onrender.com';
+    return 'https://business-empire-9x02.onrender.com';
   }
 
   static String normalizeBaseUrl(String raw) {

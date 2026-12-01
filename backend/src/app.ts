@@ -33,6 +33,15 @@ export function createBusinessEmpireServer() {
     })
   );
 
+  app.get('/', (_req, res) => {
+    res.json({
+      status: 'ok',
+      service: 'business-empire-backend',
+      database: `firebase_${getFirebaseMode()}`,
+      health: '/health',
+    });
+  });
+
   app.get('/health', (_req, res) => {
     res.json({
       status: 'ok',
