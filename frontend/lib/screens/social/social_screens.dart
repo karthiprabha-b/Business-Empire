@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/services/audio_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../providers/app_providers.dart';
+import '../../widgets/game_components.dart';
 
 class PlayerProfileScreen extends ConsumerStatefulWidget {
   const PlayerProfileScreen({super.key});
@@ -37,14 +38,9 @@ class _PlayerProfileScreenState extends ConsumerState<PlayerProfileScreen> {
   Future<void> _save() async {
     setState(() => _saving = true);
     try {
-      await ref.read(apiClientProvider).updateProfile({
-        'displayName': _nameCtrl.text.trim(),
-        'bio': _bioCtrl.text.trim(),
-      });
+      await ref.read(apiClientProvider).updateProfile({'displayName': _nameCtrl.text.trim(), 'bio': _bioCtrl.text.trim()});
       await ref.read(authProvider.notifier).refreshProfile();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Profile updated')));
-      }
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Profile updated')));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -54,87 +50,67 @@ class _PlayerProfileScreenState extends ConsumerState<PlayerProfileScreen> {
   Widget build(BuildContext context) {
     final user = ref.watch(authProvider).user;
     final winRate = (user != null && user.matchesPlayed > 0)
-        ? ((user.matchesWon / user.matchesPlayed) * 100).toStringAsFixed(1)
-        : '0.0';
+        ? ((user.matchesWon / user.matchesPlayed) * 100).toStringAsFixed(0)
+        : '0';
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Player Profile & Statistics')),
+    return AppScaffold(
+      title: 'My Profile',
+      subtitle: 'Executive Statistics & Career',
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(18),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('@${user?.username ?? ''}', style: const TextStyle(color: AppColors.textSecondary)),
-                  const SizedBox(height: 6),
-                  Text(user?.displayName ?? '', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 16),
-                  Row(
+          Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(color: AppColors.navy, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppColors.gold)),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  radius: 28,
+                  backgroundColor: AppColors.goldBright,
+                  child: Text((user?.displayName.isNotEmpty == true ? user!.displayName[0] : 'T').toUpperCase(),
+                      style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: AppColors.navy)),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _StatPill(label: 'ELO Rating', value: '${user?.eloRating ?? 1200}'),
-                      const SizedBox(width: 8),
-                      _StatPill(label: 'Matches', value: '${user?.matchesPlayed ?? 0}'),
-                      const SizedBox(width: 8),
-                      _StatPill(label: 'Win Rate', value: '$winRate%'),
-                      const SizedBox(width: 8),
-                      _StatPill(label: 'Level', value: '${user?.level ?? 1}'),
+                      Text(user?.displayName ?? '', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: Colors.white)),
+                      Text('@${user?.username ?? ''} • Level ${user?.level ?? 1}', style: const TextStyle(color: AppColors.goldSoft, fontSize: 12.5)),
                     ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 16),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(18),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Text('Edit Executive Details', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 12),
-                  TextField(controller: _nameCtrl, decoration: const InputDecoration(labelText: 'Display Name')),
-                  const SizedBox(height: 12),
-                  TextField(controller: _bioCtrl, maxLines: 2, decoration: const InputDecoration(labelText: 'Bio')),
-                  const SizedBox(height: 16),
-                  ElevatedButton(
-                    onPressed: _saving ? null : _save,
-                    child: Text(_saving ? 'Saving...' : 'Save Changes'),
-                  ),
-                ],
-              ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(child: FinancialSummaryCard(label: 'Games', value: '${user?.matchesPlayed ?? 0}', icon: Icons.sports_esports_outlined)),
+              const SizedBox(width: 8),
+              Expanded(child: FinancialSummaryCard(label: 'Wins', value: '${user?.matchesWon ?? 0}', icon: Icons.emoji_events_outlined, accent: AppColors.gold)),
+              const SizedBox(width: 8),
+              Expanded(child: FinancialSummaryCard(label: 'Win Rate', value: '$winRate%', icon: Icons.percent, accent: AppColors.info)),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: AppColors.border)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text('Edit Profile', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: AppColors.navy)),
+                const SizedBox(height: 10),
+                TextField(controller: _nameCtrl, decoration: const InputDecoration(labelText: 'Display Name')),
+                const SizedBox(height: 10),
+                TextField(controller: _bioCtrl, maxLines: 2, decoration: const InputDecoration(labelText: 'Executive Bio')),
+                const SizedBox(height: 14),
+                ElevatedButton(onPressed: _saving ? null : _save, child: Text(_saving ? 'Saving...' : 'Save Profile')),
+              ],
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _StatPill extends StatelessWidget {
-  final String label;
-  final String value;
-  const _StatPill({required this.label, required this.value});
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
-        decoration: BoxDecoration(
-          color: AppColors.surfaceVariant,
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Column(
-          children: [
-            Text(value, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.primary)),
-            const SizedBox(height: 2),
-            Text(label, style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
-          ],
-        ),
       ),
     );
   }
@@ -191,83 +167,66 @@ class _FriendsListScreenState extends ConsumerState<FriendsListScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Friends & Online Status')),
+    return AppScaffold(
+      title: 'Friends & Presence',
+      subtitle: 'Online Status & Invitations',
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Row(
-                children: [
-                  const Text('My Status:', style: TextStyle(fontWeight: FontWeight.w700)),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: DropdownButtonFormField<String>(
-                      initialValue: _myStatus,
-                      items: const [
-                        DropdownMenuItem(value: 'ONLINE', child: Text('Online')),
-                        DropdownMenuItem(value: 'IN_LOBBY', child: Text('In Lobby')),
-                        DropdownMenuItem(value: 'AWAY', child: Text('Away')),
-                        DropdownMenuItem(value: 'OFFLINE', child: Text('Appear Offline')),
-                      ],
-                      onChanged: (v) async {
-                        if (v == null) return;
-                        setState(() => _myStatus = v);
-                        await ref.read(apiClientProvider).updatePresence(v);
-                        await ref.read(authProvider.notifier).refreshProfile();
-                      },
-                    ),
-                  ),
-                ],
-              ),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.border)),
+            child: DropdownButtonFormField<String>(
+              initialValue: _myStatus,
+              decoration: const InputDecoration(labelText: 'My Online Status'),
+              items: const [
+                DropdownMenuItem(value: 'ONLINE', child: Text('Online')),
+                DropdownMenuItem(value: 'IN_LOBBY', child: Text('In Lobby')),
+                DropdownMenuItem(value: 'AWAY', child: Text('Away')),
+                DropdownMenuItem(value: 'OFFLINE', child: Text('Appear Offline')),
+              ],
+              onChanged: (v) async {
+                if (v == null) return;
+                setState(() => _myStatus = v);
+                await ref.read(apiClientProvider).updatePresence(v);
+                await ref.read(authProvider.notifier).refreshProfile();
+              },
             ),
           ),
           const SizedBox(height: 12),
           Row(
             children: [
-              Expanded(
-                child: TextField(
-                  controller: _searchCtrl,
-                  decoration: const InputDecoration(hintText: 'Add friend by exact username'),
-                ),
-              ),
+              Expanded(child: TextField(controller: _searchCtrl, decoration: const InputDecoration(hintText: 'Add friend by exact username'))),
               const SizedBox(width: 8),
               ElevatedButton(onPressed: _sendRequest, child: const Text('Add')),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           if (_loading)
             const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))
           else if (_friends.isEmpty)
-            const Card(
-              child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Center(child: Text('No friends added yet. Search by username above.')),
-              ),
-            )
+            const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('No friends added yet.')))
           else
             ..._friends.map((f) {
               final status = f['status'].toString();
               final dir = f['direction'].toString();
               final online = f['onlineStatus'].toString();
-              return Card(
-                margin: const EdgeInsets.only(bottom: 10),
+              return Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.border)),
                 child: ListTile(
                   leading: CircleAvatar(
-                    backgroundColor: online == 'ONLINE' ? AppColors.secondary : AppColors.textSecondary,
-                    child: Text(f['displayName'].toString()[0].toUpperCase(),
-                        style: const TextStyle(color: Colors.white)),
+                    backgroundColor: online == 'ONLINE' ? AppColors.primary : AppColors.textMuted,
+                    child: Text(f['displayName'].toString()[0].toUpperCase(), style: const TextStyle(color: Colors.white)),
                   ),
-                  title: Text('${f['displayName']} (@${f['username']})'),
+                  title: Text('${f['displayName']} (@${f['username']})', style: const TextStyle(fontWeight: FontWeight.w700)),
                   subtitle: Text('$online • ELO ${f['eloRating']} • $status'),
                   trailing: status == 'PENDING' && dir == 'INCOMING'
                       ? Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             IconButton(
-                              icon: const Icon(Icons.check_circle, color: AppColors.secondary),
+                              icon: const Icon(Icons.check_circle, color: AppColors.primary),
                               onPressed: () async {
                                 await ref.read(apiClientProvider).respondFriendRequest(f['friendshipId'], 'ACCEPT');
                                 _load();
@@ -297,36 +256,33 @@ class MatchHistoryScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Match History')),
+    return AppScaffold(
+      title: 'Match History',
+      subtitle: 'Past Matches & Net Worth Outcomes',
       body: FutureBuilder<List<Map<String, dynamic>>>(
         future: ref.read(apiClientProvider).getMatchHistory(),
         builder: (context, snap) {
-          if (snap.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
+          if (snap.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
           final items = snap.data ?? [];
-          if (items.isEmpty) {
-            return const Center(child: Text('No completed matches recorded yet.'));
-          }
+          if (items.isEmpty) return const Center(child: Text('No completed matches yet.'));
           return ListView.builder(
             padding: const EdgeInsets.all(16),
             itemCount: items.length,
-            itemBuilder: (context, i) {
+            itemBuilder: (_, i) {
               final m = items[i];
               final isWin = m['isWinner'] == true;
               final room = (m['room'] as Map?) ?? {};
-              return Card(
-                margin: const EdgeInsets.only(bottom: 10),
+              return Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.border)),
                 child: ListTile(
                   leading: CircleAvatar(
-                    backgroundColor: isWin ? AppColors.secondary : AppColors.surfaceVariant,
-                    child: Text('#${m['rank']}',
-                        style: TextStyle(color: isWin ? Colors.white : AppColors.textPrimary, fontWeight: FontWeight.bold)),
+                    backgroundColor: isWin ? AppColors.goldSoft : AppColors.surfaceMuted,
+                    child: Text('#${m['rank']}', style: TextStyle(color: isWin ? AppColors.gold : AppColors.navy, fontWeight: FontWeight.w800)),
                   ),
-                  title: Text('${room['name'] ?? 'Empire Match'} (${room['matchType'] ?? 'FFA'})'),
+                  title: Text('${room['name'] ?? 'Empire Match'} (${room['matchType'] ?? 'FFA'})', style: const TextStyle(fontWeight: FontWeight.w700)),
                   subtitle: Text('Net Worth: \$${m['finalNetWorth']} • ELO ${m['eloDelta']}'),
-                  trailing: isWin ? const Chip(label: Text('WINNER')) : null,
+                  trailing: isWin ? const Chip(label: Text('WIN')) : null,
                 ),
               );
             },
@@ -349,8 +305,9 @@ class _LeaderboardScreenState extends ConsumerState<LeaderboardScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Global Leaderboard')),
+    return AppScaffold(
+      title: 'Global Leaderboard',
+      subtitle: 'Top Ranked Executives',
       body: Column(
         children: [
           Padding(
@@ -363,7 +320,7 @@ class _LeaderboardScreenState extends ConsumerState<LeaderboardScreen> {
                     Padding(
                       padding: const EdgeInsets.only(right: 8),
                       child: ChoiceChip(
-                        label: Text(m.isEmpty ? 'All Modes' : m.replaceAll('_', ' ')),
+                        label: Text(m.isEmpty ? 'Global' : m.replaceAll('_', ' ')),
                         selected: _mode == m,
                         onSelected: (_) => setState(() => _mode = m),
                       ),
@@ -375,27 +332,31 @@ class _LeaderboardScreenState extends ConsumerState<LeaderboardScreen> {
           Expanded(
             child: FutureBuilder<List<Map<String, dynamic>>>(
               future: ref.read(apiClientProvider).getLeaderboard(mode: _mode),
-              builder: (context, snap) {
-                if (snap.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator());
-                }
+              builder: (_, snap) {
+                if (snap.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
                 final list = snap.data ?? [];
-                if (list.isEmpty) {
-                  return const Center(child: Text('No leaderboard entries yet. Complete a match!'));
-                }
+                if (list.isEmpty) return const Center(child: Text('No leaderboard entries yet.'));
                 return ListView.builder(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   itemCount: list.length,
-                  itemBuilder: (context, i) {
+                  itemBuilder: (_, i) {
                     final e = list[i];
-                    return Card(
+                    final rank = (e['rank'] as num?)?.toInt() ?? i + 1;
+                    return Container(
                       margin: const EdgeInsets.only(bottom: 8),
+                      decoration: BoxDecoration(
+                        color: rank <= 3 ? AppColors.goldSoft : Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: rank <= 3 ? AppColors.gold : AppColors.border),
+                      ),
                       child: ListTile(
-                        leading: CircleAvatar(child: Text('#${e['rank']}')),
-                        title: Text(e['displayName'].toString()),
+                        leading: CircleAvatar(
+                          backgroundColor: rank <= 3 ? AppColors.gold : AppColors.surfaceMuted,
+                          child: Text('#$rank', style: TextStyle(color: rank <= 3 ? Colors.white : AppColors.navy, fontWeight: FontWeight.w800)),
+                        ),
+                        title: Text(e['displayName'].toString(), style: const TextStyle(fontWeight: FontWeight.w800)),
                         subtitle: Text('Wins: ${e['wins']}/${e['matches']} • ${e['mode']}'),
-                        trailing: Text('${e['eloRating']} ELO',
-                            style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.primary)),
+                        trailing: Text('${e['eloRating']} ELO', style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.primary)),
                       ),
                     );
                   },
@@ -438,8 +399,8 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Notifications')),
+    return AppScaffold(
+      title: 'Notifications',
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _items.isEmpty
@@ -447,25 +408,22 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
               : ListView.builder(
                   padding: const EdgeInsets.all(16),
                   itemCount: _items.length,
-                  itemBuilder: (context, i) {
+                  itemBuilder: (_, i) {
                     final n = _items[i];
                     final data = n['dataJson'] as Map?;
-                    return Card(
-                      margin: const EdgeInsets.only(bottom: 10),
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.border)),
                       child: ListTile(
-                        leading: Icon(
-                          n['isRead'] == true ? Icons.mark_email_read : Icons.notifications_active,
-                          color: n['isRead'] == true ? AppColors.textSecondary : AppColors.primary,
-                        ),
-                        title: Text(n['title'].toString()),
+                        leading: Icon(n['isRead'] == true ? Icons.mark_email_read : Icons.notifications_active,
+                            color: n['isRead'] == true ? AppColors.textMuted : AppColors.primary),
+                        title: Text(n['title'].toString(), style: const TextStyle(fontWeight: FontWeight.w700)),
                         subtitle: Text(n['body'].toString()),
                         trailing: data != null && data['colyseusRoomId'] != null
                             ? ElevatedButton(
                                 onPressed: () async {
                                   await ref.read(apiClientProvider).markNotificationRead(n['id']);
-                                  final ok = await ref
-                                      .read(gameSessionProvider.notifier)
-                                      .joinColyseusRoom(data['colyseusRoomId'].toString());
+                                  final ok = await ref.read(gameSessionProvider.notifier).joinColyseusRoom(data['colyseusRoomId'].toString());
                                   if (ok && context.mounted) context.go('/lobby');
                                 },
                                 child: const Text('Join'),
@@ -475,7 +433,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                                   await ref.read(apiClientProvider).markNotificationRead(n['id']);
                                   _load();
                                 },
-                                child: const Text('Mark Read'),
+                                child: const Text('Read'),
                               ),
                       ),
                     );
@@ -516,12 +474,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
+    return AppScaffold(
+      title: 'Settings',
+      subtitle: 'Audio, Server & Account',
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Card(
+          Container(
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: AppColors.border)),
             child: Column(
               children: [
                 SwitchListTile(
@@ -556,34 +516,28 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ],
             ),
           ),
-          const SizedBox(height: 16),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Text('Multiplayer Server Connection', style: TextStyle(fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: _urlCtrl,
-                    decoration: const InputDecoration(labelText: 'Backend Server URL'),
-                  ),
-                  const SizedBox(height: 10),
-                  ElevatedButton(
-                    onPressed: () async {
-                      await ref.read(apiClientProvider).setBaseUrl(_urlCtrl.text);
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Server URL saved')));
-                      }
-                    },
-                    child: const Text('Apply Server URL'),
-                  ),
-                ],
-              ),
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: AppColors.border)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text('Render Server Endpoint', style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.navy)),
+                const SizedBox(height: 10),
+                TextField(controller: _urlCtrl, decoration: const InputDecoration(labelText: 'Server Base URL')),
+                const SizedBox(height: 10),
+                ElevatedButton(
+                  onPressed: () async {
+                    await ref.read(apiClientProvider).setBaseUrl(_urlCtrl.text);
+                    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Server URL saved')));
+                  },
+                  child: const Text('Apply Server URL'),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 18),
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(foregroundColor: AppColors.danger),
             onPressed: () async {

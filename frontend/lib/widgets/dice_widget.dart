@@ -5,11 +5,13 @@ import '../core/theme/app_theme.dart';
 class AnimatedDicePair extends StatefulWidget {
   final List<int> dice;
   final bool rolling;
+  final bool compact;
 
   const AnimatedDicePair({
     super.key,
     required this.dice,
     this.rolling = false,
+    this.compact = false,
   });
 
   @override
@@ -43,6 +45,7 @@ class _AnimatedDicePairState extends State<AnimatedDicePair> with SingleTickerPr
   Widget build(BuildContext context) {
     final d1 = widget.dice.isNotEmpty ? widget.dice[0] : 1;
     final d2 = widget.dice.length > 1 ? widget.dice[1] : 1;
+    final size = widget.compact ? 22.0 : 38.0;
 
     return AnimatedBuilder(
       animation: _controller,
@@ -54,9 +57,9 @@ class _AnimatedDicePairState extends State<AnimatedDicePair> with SingleTickerPr
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Transform.rotate(angle: angle, child: _DieFace(value: d1)),
-              const SizedBox(width: 8),
-              Transform.rotate(angle: -angle, child: _DieFace(value: d2)),
+              Transform.rotate(angle: angle, child: _DieFace(value: d1, size: size)),
+              SizedBox(width: widget.compact ? 4 : 8),
+              Transform.rotate(angle: -angle, child: _DieFace(value: d2, size: size)),
             ],
           ),
         );
@@ -67,32 +70,33 @@ class _AnimatedDicePairState extends State<AnimatedDicePair> with SingleTickerPr
 
 class _DieFace extends StatelessWidget {
   final int value;
-  const _DieFace({required this.value});
+  final double size;
+  const _DieFace({required this.value, required this.size});
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 38,
-      height: 38,
+      width: size,
+      height: size,
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.primary.withValues(alpha: 0.35), width: 1.5),
+        borderRadius: BorderRadius.circular(size * 0.26),
+        border: Border.all(color: AppColors.navy.withValues(alpha: 0.28), width: 1.2),
         boxShadow: [
           BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.12),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
+            color: AppColors.navy.withValues(alpha: 0.14),
+            blurRadius: 4,
+            offset: const Offset(0, 1.5),
           ),
         ],
       ),
       alignment: Alignment.center,
       child: Text(
         '$value',
-        style: const TextStyle(
-          fontSize: 18,
-          fontWeight: FontWeight.w800,
-          color: AppColors.primaryDark,
+        style: TextStyle(
+          fontSize: size * 0.52,
+          fontWeight: FontWeight.w900,
+          color: AppColors.navy,
         ),
       ),
     );

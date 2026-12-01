@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../providers/app_providers.dart';
+import '../../widgets/city_illustration.dart';
+import '../../widgets/game_components.dart';
 
 class HomeDashboardScreen extends ConsumerStatefulWidget {
   const HomeDashboardScreen({super.key});
@@ -31,38 +33,33 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final auth = ref.watch(authProvider);
-    final user = auth.user;
+    final user = ref.watch(authProvider).user;
+    final winRate = (user != null && user.matchesPlayed > 0)
+        ? ((user.matchesWon / user.matchesPlayed) * 100).toStringAsFixed(0)
+        : '0';
 
     return Scaffold(
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Row(
-          children: [
-            Icon(Icons.public, color: AppColors.primary),
-            SizedBox(width: 8),
-            Text('BUSINESS EMPIRE'),
-          ],
-        ),
+        backgroundColor: AppColors.navy,
+        title: const EmpireLogoBadge(size: 28, showTitle: true),
         actions: [
           IconButton(
             onPressed: () => context.push('/notifications'),
             icon: Badge(
               isLabelVisible: _unreadCount > 0,
               label: Text('$_unreadCount'),
-              child: const Icon(Icons.notifications_outlined),
+              child: const Icon(Icons.notifications_outlined, color: Colors.white),
             ),
-            tooltip: 'Notifications',
           ),
           IconButton(
             onPressed: () => context.push('/settings'),
-            icon: const Icon(Icons.settings_outlined),
-            tooltip: 'Settings',
+            icon: const Icon(Icons.settings_outlined, color: Colors.white),
           ),
           if (user?.role == 'ADMIN' || user?.role == 'MODERATOR')
             IconButton(
               onPressed: () => context.push('/admin'),
-              icon: const Icon(Icons.admin_panel_settings_outlined, color: AppColors.accentGold),
-              tooltip: 'Admin Dashboard',
+              icon: const Icon(Icons.admin_panel_settings_outlined, color: AppColors.goldBright),
             ),
         ],
       ),
@@ -74,157 +71,200 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            // Executive summary banner
-            Card(
-              color: AppColors.primaryDark,
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 28,
-                      backgroundColor: Colors.white.withValues(alpha: 0.16),
-                      child: Text(
-                        (user?.displayName.isNotEmpty == true ? user!.displayName[0] : 'T').toUpperCase(),
-                        style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: Colors.white),
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            user?.displayName ?? 'Global Tycoon',
-                            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Colors.white),
+            // Executive Empire Card with skyline art
+            Container(
+              decoration: BoxDecoration(
+                color: AppColors.navy,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppColors.gold, width: 1.4),
+                boxShadow: AppShadows.elevated,
+              ),
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+                    child: Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 26,
+                          backgroundColor: AppColors.goldBright,
+                          child: Text(
+                            (user?.displayName.isNotEmpty == true ? user!.displayName[0] : 'T').toUpperCase(),
+                            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: AppColors.navy),
                           ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'ELO ${user?.eloRating ?? 1200} • Wins ${user?.matchesWon ?? 0}/${user?.matchesPlayed ?? 0} • Status: ${user?.onlineStatus ?? 'ONLINE'}',
-                            style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.85)),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Welcome, ${user?.displayName ?? 'Executive'}',
+                                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Colors.white),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                'ELO ${user?.eloRating ?? 1200}  •  $winRate% Win Rate  •  ${user?.matchesWon ?? 0}/${user?.matchesPlayed ?? 0} Matches',
+                                style: const TextStyle(fontSize: 12, color: AppColors.goldSoft),
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
+                        ),
+                        OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.white,
+                            backgroundColor: AppColors.navyMid,
+                            side: const BorderSide(color: AppColors.gold),
+                          ),
+                          onPressed: () => context.push('/profile'),
+                          child: const Text('Profile'),
+                        ),
+                      ],
                     ),
-                    OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.white,
-                        side: BorderSide(color: Colors.white.withValues(alpha: 0.4)),
-                      ),
-                      onPressed: () => context.push('/profile'),
-                      child: const Text('Profile'),
+                  ),
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(12, 0, 12, 12),
+                    child: CitySkylineBanner(
+                      slug: 'dubai',
+                      cityName: 'Global Headquarters',
+                      continent: 'WORLD NETWORK',
+                      accentColor: AppColors.gold,
+                      height: 76,
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 18),
 
-            // Play modes grid
-            const Text('Play Online Multiplayer', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+            const Text('Play Online Multiplayer', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.navy)),
             const SizedBox(height: 10),
             LayoutBuilder(
               builder: (context, constraints) {
-                final cols = constraints.maxWidth > 760 ? 4 : 2;
+                final cols = constraints.maxWidth > 720 ? 4 : 2;
                 return GridView.count(
                   crossAxisCount: cols,
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
                   mainAxisSpacing: 12,
                   crossAxisSpacing: 12,
-                  childAspectRatio: constraints.maxWidth > 760 ? 1.45 : 1.25,
+                  childAspectRatio: constraints.maxWidth > 720 ? 1.45 : 1.32,
                   children: [
-                    _ActionTile(
-                      icon: Icons.bolt,
-                      color: AppColors.primary,
-                      title: 'Quick Match',
-                      subtitle: 'Public FFA & Team Battle',
+                    _GameModeCard(
+                      icon: Icons.public,
+                      accent: AppColors.primary,
+                      title: 'Play Online',
+                      subtitle: 'Quick Match & Public Rooms',
                       onTap: () => context.push('/matchmaking'),
                     ),
-                    _ActionTile(
-                      icon: Icons.add_box_outlined,
-                      color: AppColors.secondary,
+                    _GameModeCard(
+                      icon: Icons.tune_rounded,
+                      accent: AppColors.navy,
                       title: 'Create Room',
-                      subtitle: 'Custom rules & presets',
+                      subtitle: 'FFA, 4v4 Teams & Rules',
                       onTap: () => context.push('/create-room'),
                     ),
-                    _ActionTile(
+                    _GameModeCard(
                       icon: Icons.vpn_key_outlined,
-                      color: AppColors.accentGold,
+                      accent: AppColors.gold,
                       title: 'Join by Code',
-                      subtitle: 'Private room & spectator',
+                      subtitle: '6-Char Room & Spectator',
                       onTap: () => context.push('/join-room'),
                     ),
-                    _ActionTile(
+                    _GameModeCard(
                       icon: Icons.emoji_events_outlined,
-                      color: const Color(0xFF7C3AED),
+                      accent: AppColors.teamAlpha,
                       title: 'Tournaments',
-                      subtitle: 'Brackets & championships',
+                      subtitle: 'Global Empire Cup',
                       onTap: () => context.push('/tournaments'),
                     ),
                   ],
                 );
               },
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 18),
 
-            // Empire Hub links
-            const Text('Global Network & Analytics', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 10),
-            Card(
+            const Text('Empire Network', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.navy)),
+            const SizedBox(height: 8),
+            Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: AppColors.border),
+                boxShadow: AppShadows.card,
+              ),
               child: Column(
                 children: [
                   ListTile(
                     leading: const Icon(Icons.people_outline, color: AppColors.primary),
-                    title: const Text('Friends & Online Status'),
-                    subtitle: const Text('Manage contacts, requests, and availability'),
+                    title: const Text('Friends & Online Status', style: TextStyle(fontWeight: FontWeight.w700)),
+                    subtitle: const Text('Manage contacts, requests, and room invites'),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => context.push('/friends'),
                   ),
                   const Divider(height: 1),
                   ListTile(
-                    leading: const Icon(Icons.leaderboard_outlined, color: AppColors.secondary),
-                    title: const Text('Global Leaderboard'),
-                    subtitle: const Text('Top tycoons by ELO rating & net worth'),
+                    leading: const Icon(Icons.leaderboard_outlined, color: AppColors.gold),
+                    title: const Text('Global Leaderboard', style: TextStyle(fontWeight: FontWeight.w700)),
+                    subtitle: const Text('Rankings by ELO rating and net worth'),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => context.push('/leaderboard'),
                   ),
                   const Divider(height: 1),
                   ListTile(
-                    leading: const Icon(Icons.history, color: AppColors.accentGold),
-                    title: const Text('Match History & Statistics'),
-                    subtitle: const Text('Past matches, financial breakdowns, win rate'),
+                    leading: const Icon(Icons.history, color: AppColors.navy),
+                    title: const Text('Match History & Statistics', style: TextStyle(fontWeight: FontWeight.w700)),
+                    subtitle: const Text('Completed match financial breakdowns'),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => context.push('/history'),
                   ),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(Icons.admin_panel_settings_outlined, color: AppColors.textSecondary),
-                    title: const Text('Admin Dashboard'),
-                    subtitle: const Text('City catalog, rules, active matches & server health'),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => context.push('/admin'),
-                  ),
+                  if (user?.role == 'ADMIN' || user?.role == 'MODERATOR') ...[
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.admin_panel_settings_outlined, color: AppColors.gold),
+                      title: const Text('Admin Dashboard', style: TextStyle(fontWeight: FontWeight.w700)),
+                      subtitle: const Text('Manage cities, active rooms, audit logs & health'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => context.push('/admin'),
+                    ),
+                  ],
                 ],
               ),
             ),
           ],
         ),
       ),
+      bottomNavigationBar: NavigationBar(
+        backgroundColor: Colors.white,
+        selectedIndex: 0,
+        onDestinationSelected: (idx) {
+          if (idx == 1) context.push('/friends');
+          if (idx == 2) context.push('/tournaments');
+          if (idx == 3) context.push('/leaderboard');
+          if (idx == 4) context.push('/profile');
+        },
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
+          NavigationDestination(icon: Icon(Icons.people_outline), label: 'Friends'),
+          NavigationDestination(icon: Icon(Icons.emoji_events_outlined), label: 'Events'),
+          NavigationDestination(icon: Icon(Icons.leaderboard_outlined), label: 'Ranks'),
+          NavigationDestination(icon: Icon(Icons.person_outline), label: 'Profile'),
+        ],
+      ),
     );
   }
 }
 
-class _ActionTile extends StatelessWidget {
+class _GameModeCard extends StatelessWidget {
   final IconData icon;
-  final Color color;
+  final Color accent;
   final String title;
   final String subtitle;
   final VoidCallback onTap;
 
-  const _ActionTile({
+  const _GameModeCard({
     required this.icon,
-    required this.color,
+    required this.accent,
     required this.title,
     required this.subtitle,
     required this.onTap,
@@ -232,10 +272,16 @@ class _ActionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.border),
+        boxShadow: AppShadows.card,
+      ),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Column(
@@ -245,15 +291,15 @@ class _ActionTile extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(9),
                 decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.12),
+                  color: accent.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(icon, color: color, size: 22),
+                child: Icon(icon, color: accent, size: 22),
               ),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                  Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.navy)),
                   const SizedBox(height: 2),
                   Text(subtitle, style: const TextStyle(fontSize: 11, color: AppColors.textSecondary), maxLines: 1, overflow: TextOverflow.ellipsis),
                 ],
